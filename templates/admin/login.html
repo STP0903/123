@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>后台管理登录 - 如屿得水聊天业务管理系统</title>
+  <meta name="renderer" content="webkit">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <link rel="stylesheet" href="{{ url_for('static', filename='admin/layui/css/layui.css') }}"  media="all">
+  <style>
+    body {background-color: #2d3a4b; color: #fff;}
+    .login-main {width: 360px; margin: 150px auto; background: #fff; padding: 20px; border-radius: 4px; box-shadow: 0 0 20px rgba(0,0,0,.1); color: #333;}
+    .login-header {text-align: center; margin-bottom: 20px;}
+    .login-header h2 {font-size: 24px; color: #333; font-weight: 300;}
+  </style>
+</head>
+<body>
+
+<div class="login-main">
+    <div class="login-header">
+        <h2>如屿得水 - 后台登录</h2>
+    </div>
+    
+    {% if error %}
+    <div class="layui-alert layui-bg-red" style="margin-bottom: 15px; padding: 10px; text-align: center; border-radius: 2px;">
+        {{ error }}
+    </div>
+    {% endif %}
+
+    <form class="layui-form" action="{{ url_for('admin.login') }}" method="post">
+        <div class="layui-form-item">
+            <label class="layui-icon layui-icon-username" for="username"></label>
+            <input type="text" name="username" lay-verify="required" placeholder="用户名" autocomplete="off" class="layui-input" style="padding-left: 30px;">
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-icon layui-icon-password" for="password"></label>
+            <input type="password" name="password" lay-verify="required" placeholder="密码" autocomplete="off" class="layui-input" style="padding-left: 30px;">
+        </div>
+        <div class="layui-form-item">
+            <button class="layui-btn layui-btn-fluid layui-btn-normal" lay-submit lay-filter="login">登 录</button>
+        </div>
+    </form>
+</div>
+
+<script src="{{ url_for('static', filename='admin/layui/layui.js') }}" charset="utf-8"></script>
+<script>
+layui.use(['form'], function(){
+  var form = layui.form;
+  
+  //监听提交
+  form.on('submit(login)', function(data){
+    return true;
+  });
+});
+</script>
+</body>
+</html>

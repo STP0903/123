@@ -1,0 +1,131 @@
+{% extends "admin/base.html" %}
+
+{% block content %}
+<style>
+    .pagination {margin-top: 20px; text-align: center;}
+    .pagination a, .pagination span {display: inline-block; padding: 5px 10px; border: 1px solid #e2e2e2; margin: 0 2px; color: #333; text-decoration: none;}
+    .pagination .active {background-color: #009688; color: #fff; border-color: #009688;}
+</style>
+
+<fieldset class="layui-elem-field layui-field-title" style="margin-top: 20px;">
+    <legend>用户管理</legend>
+</fieldset>
+
+<table class="layui-table">
+    <colgroup>
+        <col width="80">
+        <col width="200">
+        <col>
+        <col width="150">
+        <col width="250">
+    </colgroup>
+    <thead>
+        <tr>
+            <th>ID</th>
+            <th>用户名</th>
+            <th>注册时间</th>
+            <th>状态</th>
+            <th>操作</th>
+        </tr> 
+    </thead>
+    <tbody>
+        {% for user in users %}
+        <tr>
+            <td>{{ user.id }}</td>
+            <td>{{ user.username }}</td>
+            <td>{{ user.created_at }}</td>
+            <td>
+                {% if user.is_banned %}
+                <span class="layui-badge">封禁</span>
+                {% else %}
+                <span class="layui-badge layui-bg-green">正常</span>
+                {% endif %}
+            </td>
+            <td>
+                <button class="layui-btn layui-btn-xs" onclick="editUser('{{ user.id }}')">编辑</button>
+                {% if user.is_banned %}
+                <button class="layui-btn layui-btn-xs layui-btn-normal" onclick="toggleBan('{{ user.id }}', false)">解封</button>
+                {% else %}
+                <button class="layui-btn layui-btn-xs layui-btn-warm" onclick="toggleBan('{{ user.id }}', true)">封禁</button>
+                {% endif %}
+                <button class="layui-btn layui-btn-xs layui-btn-danger" onclick="deleteUser('{{ user.id }}')">删除</button>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<div class="pagination">
+    {% if page > 1 %}
+    <a href="{{ url_for('admin.user_list', page=page-1) }}">上一页</a>
+    {% endif %}
+    
+    <span>第 {{ page }} 页 / 共 {{ total_pages }} 页</span>
+    
+    {% if page < total_pages %}
+    <a href="{{ url_for('admin.user_list', page=page+1) }}">下一页</a>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+layui.use(['layer', 'form', 'jquery'], function(){
+  var layer = layui.layer;
+  var $ = layui.$;
+  
+  window.editUser = function(id) {
+      layer.open({
+        type: 2,
+        title: '编辑用户',
+        shadeClose: true,
+        shade: 0.8,
+        area: ['500px', '400px'],
+        content: '/admin/users/edit/' + id,
+        end: function() {
+            location.reload();
+        }
+      });
+  };
+  
+  window.toggleBan = function(id, isBanned) {
+      var action = isBanned ? '封禁' : '解封';
+      layer.confirm('确定要' + action + '该用户吗？', function(index){
+          $.ajax({
+              url: '/admin/users/ban/' + id,
+              type: 'POST',
+              contentType: 'application/json',
+              data: JSON.stringify({is_banned: isBanned}),
+              success: function(res) {
+                  if(res.success) {
+                      layer.msg('操作成功');
+                      location.reload();
+                  } else {
+                      layer.msg('操作失败');
+                  }
+              }
+          });
+          layer.close(index);
+      });
+  };
+  
+  window.deleteUser = function(id) {
+      layer.confirm('确定要永久删除该用户吗？此操作不可恢复，且会删除该用户的所有数据（消息、成员记录等）。', function(index){
+          $.ajax({
+              url: '/admin/users/delete/' + id,
+              type: 'POST',
+              success: function(res) {
+                  if(res.success) {
+                      layer.msg('删除成功');
+                      location.reload();
+                  } else {
+                      layer.msg('删除失败');
+                  }
+              }
+          });
+          layer.close(index);
+      });
+  };
+});
+</script>
+{% endblock %}

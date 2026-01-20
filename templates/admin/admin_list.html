@@ -1,0 +1,171 @@
+{% extends "admin/base.html" %}
+
+{% block content %}
+<div class="layui-card">
+    <div class="layui-card-header">
+        管理员管理
+        <button class="layui-btn layui-btn-sm layui-layout-right" style="margin-top: 5px;" onclick="addAdmin()">
+            <i class="layui-icon">&#xe654;</i> 新增管理员
+        </button>
+    </div>
+    <div class="layui-card-body">
+        <table class="layui-table">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>用户名</th>
+                    <th>角色</th>
+                    <th>创建时间</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for admin in admins %}
+                <tr>
+                    <td>{{ admin.id }}</td>
+                    <td>{{ admin.username }}</td>
+                    <td>
+                        {% for role in admin.roles %}
+                        <span class="layui-badge layui-bg-blue">{{ role.name }}</span>
+                        {% else %}
+                        <span class="layui-badge layui-bg-gray">无角色</span>
+                        {% endfor %}
+                    </td>
+                    <td>{{ admin.created_at }}</td>
+                    <td>
+                        <button class="layui-btn layui-btn-xs" data-admin="{{ admin|tojson|forceescape }}" onclick="editAdmin(JSON.parse(this.getAttribute('data-admin')))">编辑</button>
+                        {% if admin.username != 'RYDS' %}
+                        <button class="layui-btn layui-btn-danger layui-btn-xs" data-id="{{ admin.id }}" onclick="deleteAdmin(this.getAttribute('data-id'))">删除</button>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Add/Edit Modal -->
+<div id="adminModal" style="display: none; padding: 20px;">
+    <form class="layui-form" lay-filter="adminForm">
+        <input type="hidden" name="id" id="adminId">
+        <div class="layui-form-item">
+            <label class="layui-form-label">用户名</label>
+            <div class="layui-input-block">
+                <input type="text" name="username" required lay-verify="required" placeholder="请输入用户名" autocomplete="off" class="layui-input">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">密码</label>
+            <div class="layui-input-block">
+                <input type="password" name="password" placeholder="如果不修改请留空" autocomplete="off" class="layui-input">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">角色</label>
+            <div class="layui-input-block">
+                {% for role in roles %}
+                <input type="checkbox" name="role_ids[]" value="{{ role.id }}" title="{{ role.name }}" lay-skin="primary">
+                {% endfor %}
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <div class="layui-input-block">
+                <button class="layui-btn" lay-submit lay-filter="saveAdmin">保存</button>
+            </div>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+layui.use(['layer', 'form', 'jquery'], function(){
+    var layer = layui.layer;
+    var form = layui.form;
+    var $ = layui.jquery;
+    
+    window.addAdmin = function() {
+        $('#adminId').val('');
+        form.val('adminForm', {
+            'username': '',
+            'password': ''
+        });
+        // Clear checkboxes
+        $('input[name="role_ids[]"]').prop('checked', false);
+        form.render('checkbox');
+        
+        layer.open({
+            type: 1,
+            title: '新增管理员',
+            content: $('#adminModal'),
+            area: ['500px', '450px']
+        });
+    };
+    
+    window.editAdmin = function(admin) {
+        $('#adminId').val(admin.id);
+        form.val('adminForm', {
+            'username': admin.username,
+            'password': ''
+        });
+        
+        // Set checkboxes
+        $('input[name="role_ids[]"]').prop('checked', false);
+        if (admin.roles) {
+            admin.roles.forEach(function(role) {
+                $('input[name="role_ids[]"][value="' + role.id + '"]').prop('checked', true);
+            });
+        }
+        form.render('checkbox');
+        
+        layer.open({
+            type: 1,
+            title: '编辑管理员',
+            content: $('#adminModal'),
+            area: ['500px', '450px']
+        });
+    };
+    
+    form.on('submit(saveAdmin)', function(data){
+        var id = $('#adminId').val();
+        var url = id ? '/admin/admins/edit/' + id : '/admin/admins/add';
+        
+        // Collect checked roles manually because Layui form serialization might need help with arrays
+        var role_ids = [];
+        $('input[name="role_ids[]"]:checked').each(function() {
+            role_ids.push($(this).val());
+        });
+        
+        var postData = data.field;
+        postData['role_ids[]'] = role_ids; // Override/Add array
+        
+        $.post(url, postData, function(res){
+            if(res.success){
+                layer.msg('操作成功', {icon: 1, time: 1000}, function(){
+                    location.reload();
+                });
+            } else {
+                layer.msg(res.message || '操作失败', {icon: 2});
+            }
+        });
+        return false;
+    });
+    
+    window.deleteAdmin = function(id) {
+        layer.confirm('确定要删除该管理员吗？', function(index){
+            $.post('/admin/admins/delete/' + id, function(res){
+                if(res.success){
+                    layer.msg('删除成功', {icon: 1, time: 1000}, function(){
+                        location.reload();
+                    });
+                } else {
+                    layer.msg(res.message || '删除失败', {icon: 2});
+                }
+            });
+            layer.close(index);
+        });
+    };
+});
+</script>
+{% endblock %}

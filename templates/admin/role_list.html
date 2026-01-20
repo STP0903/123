@@ -1,0 +1,201 @@
+{% extends "admin/base.html" %}
+
+{% block content %}
+<div class="layui-card">
+    <div class="layui-card-header">
+        角色管理
+        <button class="layui-btn layui-btn-sm layui-layout-right" style="margin-top: 5px;" onclick="addRole()">
+            <i class="layui-icon">&#xe654;</i> 新增角色
+        </button>
+    </div>
+    <div class="layui-card-body">
+        <table class="layui-table">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>角色名称</th>
+                    <th>描述</th>
+                    <th>创建时间</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for role in roles %}
+                <tr>
+                    <td>{{ role.id }}</td>
+                    <td>{{ role.name }}</td>
+                    <td>{{ role.description }}</td>
+                    <td>{{ role.created_at }}</td>
+                    <td>
+                        <button class="layui-btn layui-btn-xs layui-btn-normal" data-id="{{ role.id }}" onclick="assignMenus(this.getAttribute('data-id'))">权限设置</button>
+                        <button class="layui-btn layui-btn-xs" data-role="{{ role|tojson|forceescape }}" onclick="editRole(JSON.parse(this.getAttribute('data-role')))">编辑</button>
+                        <button class="layui-btn layui-btn-danger layui-btn-xs" data-id="{{ role.id }}" onclick="deleteRole(this.getAttribute('data-id'))">删除</button>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Add/Edit Modal -->
+<div id="roleModal" style="display: none; padding: 20px;">
+    <form class="layui-form" lay-filter="roleForm">
+        <input type="hidden" name="id" id="roleId">
+        <div class="layui-form-item">
+            <label class="layui-form-label">角色名称</label>
+            <div class="layui-input-block">
+                <input type="text" name="name" required lay-verify="required" placeholder="请输入角色名称" autocomplete="off" class="layui-input">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">描述</label>
+            <div class="layui-input-block">
+                <textarea name="description" placeholder="请输入描述" class="layui-textarea"></textarea>
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <div class="layui-input-block">
+                <button class="layui-btn" lay-submit lay-filter="saveRole">保存</button>
+            </div>
+        </div>
+    </form>
+</div>
+
+<!-- Assign Menus Modal -->
+<div id="assignMenuModal" style="display: none; padding: 20px;">
+    <form class="layui-form" lay-filter="assignMenuForm">
+        <input type="hidden" id="assignRoleId">
+        <div class="layui-form-item">
+            <label class="layui-form-label">选择菜单</label>
+            <div class="layui-input-block" id="menuCheckboxes">
+                <!-- Checkboxes will be injected here -->
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <div class="layui-input-block">
+                <button class="layui-btn" lay-submit lay-filter="saveRoleMenus">保存权限</button>
+            </div>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+layui.use(['layer', 'form', 'jquery'], function(){
+    var layer = layui.layer;
+    var form = layui.form;
+    var $ = layui.jquery;
+    
+    window.addRole = function() {
+        $('#roleId').val('');
+        form.val('roleForm', {
+            'name': '',
+            'description': ''
+        });
+        
+        layer.open({
+            type: 1,
+            title: '新增角色',
+            content: $('#roleModal'),
+            area: ['500px', '350px']
+        });
+    };
+    
+    window.editRole = function(role) {
+        $('#roleId').val(role.id);
+        form.val('roleForm', {
+            'name': role.name,
+            'description': role.description
+        });
+        
+        layer.open({
+            type: 1,
+            title: '编辑角色',
+            content: $('#roleModal'),
+            area: ['500px', '350px']
+        });
+    };
+    
+    window.deleteRole = function(id) {
+        layer.confirm('确定要删除该角色吗？', function(index){
+            $.post('/admin/roles/delete/' + id, function(res){
+                if(res.success){
+                    layer.msg('删除成功');
+                    location.reload();
+                } else {
+                    layer.msg('删除失败: ' + res.message);
+                }
+            });
+            layer.close(index);
+        });
+    };
+    
+    window.assignMenus = function(roleId) {
+        $('#assignRoleId').val(roleId);
+        
+        // Load menus and current assignments
+        $.get('/admin/roles/assign_menus/' + roleId, function(res){
+            var allMenus = res.all_menus;
+            var roleMenuIds = res.role_menu_ids;
+            var html = '';
+            
+            allMenus.forEach(function(menu){
+                var checked = roleMenuIds.includes(menu.id) ? 'checked' : '';
+                html += '<input type="checkbox" name="menu_ids[]" value="' + menu.id + '" title="' + menu.name + '" ' + checked + '><br>';
+            });
+            
+            $('#menuCheckboxes').html(html);
+            form.render('checkbox');
+            
+            layer.open({
+                type: 1,
+                title: '分配权限 - ' + res.role.name,
+                content: $('#assignMenuModal'),
+                area: ['500px', '400px']
+            });
+        });
+    };
+    
+    form.on('submit(saveRole)', function(data){
+        var id = $('#roleId').val();
+        var url = id ? '/admin/roles/edit/' + id : '/admin/roles/add';
+        
+        $.post(url, data.field, function(res){
+            if(res.success){
+                layer.msg('保存成功');
+                location.reload();
+            } else {
+                layer.msg('保存失败: ' + res.message);
+            }
+        });
+        return false;
+    });
+    
+    form.on('submit(saveRoleMenus)', function(data){
+        var roleId = $('#assignRoleId').val();
+        var menuIds = [];
+        $('#menuCheckboxes input:checked').each(function(){
+            menuIds.push($(this).val());
+        });
+        
+        $.ajax({
+            url: '/admin/roles/assign_menus/' + roleId,
+            type: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify({menu_ids: menuIds}),
+            success: function(res){
+                if(res.success){
+                    layer.msg('权限保存成功');
+                    layer.closeAll('page');
+                } else {
+                    layer.msg('保存失败: ' + res.message);
+                }
+            }
+        });
+        return false;
+    });
+});
+</script>
+{% endblock %}

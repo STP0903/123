@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>如屿得水聊天 - 登录</title>
+    <link rel="stylesheet" href="/static/vendor/bootstrap/bootstrap/css/bootstrap.min.css">
+    <link rel="stylesheet" href="/static/vendor/fontawesome/fontawesome-free-6.4.0-web/css/all.min.css">
+    <style>
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        .login-card {
+            background: rgba(255, 255, 255, 0.9);
+            border-radius: 15px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            padding: 40px;
+            width: 100%;
+            max-width: 400px;
+            text-align: center;
+        }
+        .app-logo {
+            font-size: 3rem;
+            color: #764ba2;
+            margin-bottom: 20px;
+        }
+        .btn-primary {
+            background-color: #764ba2;
+            border-color: #764ba2;
+            transition: all 0.3s;
+        }
+        .btn-primary:hover {
+            background-color: #5b3a7d;
+            border-color: #5b3a7d;
+        }
+        .form-control {
+            border-radius: 20px;
+            padding: 10px 20px;
+        }
+        .register-link {
+            display: block;
+            margin-top: 15px;
+            color: #666;
+            font-size: 0.9rem;
+            text-decoration: none;
+        }
+        .register-link:hover {
+            color: #764ba2;
+        }
+    </style>
+</head>
+<body>
+
+<div class="login-card">
+    <div class="app-logo">
+        <i class="fas fa-comments"></i>
+    </div>
+    <h3 class="mb-4">如屿得水聊天</h3>
+    <form action="/login" method="POST">
+        <div class="mb-3">
+            <input type="text" class="form-control" name="nickname" placeholder="请输入昵称" required>
+        </div>
+        <div class="mb-3">
+            <input type="password" class="form-control" name="password" placeholder="请输入密码" required>
+        </div>
+        <div class="mb-3">
+            <select class="form-select form-control" name="server">
+                <option value="服务器1">服务器 1</option>
+                <option value="服务器2">服务器 2</option>
+                <option value="服务器3">服务器 3</option>
+            </select>
+        </div>
+        <button type="submit" class="btn btn-primary w-100 rounded-pill">登录</button>
+    </form>
+    <a href="#" class="register-link">没有账号？立即注册</a>
+</div>
+
+<script src="/static/vendor/jquery/jquery.min.js"></script>
+<script src="/static/vendor/bootstrap/bootstrap/js/bootstrap.min.js"></script>
+</body>
+</html>

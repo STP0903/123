@@ -1,0 +1,637 @@
+{% extends "admin/base.html" %}
+
+{% block content %}
+<style>
+    /* Sci-Fi Theme Variables */
+    :root {
+        --sci-fi-bg: #0a0e17;
+        --sci-fi-card-bg: #111625;
+        --sci-fi-border: #00f0ff;
+        --sci-fi-text: #e0f7fa;
+        --sci-fi-accent: #00bcd4;
+        --sci-fi-glow: 0 0 10px rgba(0, 240, 255, 0.3);
+        --sci-fi-danger: #ff0055;
+    }
+
+    body {
+        background-color: var(--sci-fi-bg);
+        color: var(--sci-fi-text);
+    }
+    
+    .layui-body {
+        background-color: var(--sci-fi-bg);
+    }
+
+    .sci-fi-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 15px;
+        border-bottom: 1px solid var(--sci-fi-border);
+        box-shadow: var(--sci-fi-glow);
+        margin-bottom: 20px;
+        background: linear-gradient(90deg, rgba(0,240,255,0.1) 0%, rgba(0,0,0,0) 100%);
+    }
+
+    .sci-fi-title {
+        font-size: 24px;
+        color: var(--sci-fi-border);
+        text-transform: uppercase;
+        letter-spacing: 2px;
+        font-weight: bold;
+        text-shadow: 0 0 5px var(--sci-fi-border);
+    }
+
+    .sci-fi-btn {
+        background-color: transparent;
+        border: 1px solid var(--sci-fi-border);
+        color: var(--sci-fi-border);
+        transition: all 0.3s ease;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+    }
+
+    .sci-fi-btn:hover {
+        background-color: var(--sci-fi-border);
+        color: #000;
+        box-shadow: var(--sci-fi-glow);
+    }
+
+    .sci-fi-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 20px;
+    }
+
+    .sci-fi-card {
+        background-color: var(--sci-fi-card-bg);
+        border: 1px solid rgba(0, 240, 255, 0.3);
+        padding: 20px;
+        border-radius: 4px;
+        position: relative;
+        overflow: hidden;
+        transition: all 0.3s ease;
+    }
+
+    .sci-fi-card:hover {
+        border-color: var(--sci-fi-border);
+        box-shadow: var(--sci-fi-glow);
+        transform: translateY(-2px);
+    }
+
+    .sci-fi-card::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 2px;
+        background: linear-gradient(90deg, transparent, var(--sci-fi-border), transparent);
+        opacity: 0.5;
+    }
+
+    .card-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 15px;
+        border-bottom: 1px solid rgba(255,255,255,0.1);
+        padding-bottom: 10px;
+    }
+
+    .model-name {
+        font-size: 18px;
+        color: var(--sci-fi-accent);
+        font-weight: bold;
+    }
+
+    .model-status {
+        font-size: 12px;
+        padding: 2px 8px;
+        border-radius: 10px;
+        border: 1px solid;
+    }
+
+    .status-active {
+        color: #00ff00;
+        border-color: #00ff00;
+        box-shadow: 0 0 5px rgba(0,255,0,0.2);
+    }
+
+    .status-inactive {
+        color: #666;
+        border-color: #666;
+    }
+
+    .card-body {
+        font-size: 14px;
+        color: #aaa;
+    }
+
+    .info-row {
+        display: flex;
+        margin-bottom: 8px;
+    }
+
+    .info-label {
+        width: 80px;
+        color: var(--sci-fi-border);
+    }
+
+    .info-value {
+        flex: 1;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        font-family: monospace;
+    }
+
+    .card-footer {
+        margin-top: 15px;
+        display: flex;
+        justify-content: flex-end;
+        gap: 10px;
+        border-top: 1px solid rgba(255,255,255,0.1);
+        padding-top: 10px;
+    }
+
+    .pagination {
+        margin-top: 30px;
+        text-align: center;
+        color: var(--sci-fi-text);
+    }
+
+    .pagination a {
+        display: inline-block;
+        padding: 5px 15px;
+        margin: 0 5px;
+        border: 1px solid var(--sci-fi-border);
+        color: var(--sci-fi-border);
+        text-decoration: none;
+        transition: all 0.3s;
+    }
+
+    .pagination a:hover {
+        background-color: var(--sci-fi-border);
+        color: #000;
+    }
+    
+    /* Layui Override */
+    .layui-layer-sci-fi .layui-layer-title {
+        background: var(--sci-fi-card-bg);
+        color: var(--sci-fi-border);
+        border-bottom: 1px solid var(--sci-fi-border);
+    }
+    
+    .layui-layer-sci-fi .layui-layer-content {
+        background: var(--sci-fi-bg);
+        color: var(--sci-fi-text);
+    }
+    
+    .layui-input, .layui-textarea {
+        background-color: rgba(255,255,255,0.05);
+        border: 1px solid rgba(0, 240, 255, 0.3);
+        color: var(--sci-fi-text);
+    }
+    
+    .layui-input:focus, .layui-textarea:focus {
+        border-color: var(--sci-fi-border);
+    }
+    
+    .chat-container {
+        height: 300px;
+        overflow-y: auto;
+        border: 1px solid rgba(0, 240, 255, 0.3);
+        padding: 10px;
+        margin-bottom: 10px;
+        background: rgba(0,0,0,0.3);
+    }
+    
+    .chat-msg {
+        margin-bottom: 10px;
+        padding: 8px;
+        border-radius: 4px;
+        max-width: 80%;
+    }
+    
+    .chat-msg-user {
+        background: rgba(0, 240, 255, 0.1);
+        border-left: 2px solid var(--sci-fi-border);
+        margin-left: auto;
+    }
+    
+    .chat-msg-ai {
+        background: rgba(255, 255, 255, 0.05);
+        border-left: 2px solid #aaa;
+    }
+</style>
+
+<div class="sci-fi-header">
+    <div class="sci-fi-title"><i class="layui-icon layui-icon-engine"></i> AI 模型引擎</div>
+    <button class="layui-btn sci-fi-btn" id="btnAddModel">
+        <i class="layui-icon">&#xe654;</i> 新增模型
+    </button>
+</div>
+
+<div class="sci-fi-grid" id="model-grid-container">
+    {% for model in models %}
+    <div class="sci-fi-card">
+        <div class="card-header">
+            <div class="model-name">{{ model.name }}</div>
+            <div class="model-status {{ 'status-active' if model.is_enabled else 'status-inactive' }}">
+                {{ '运行中' if model.is_enabled else '已停用' }}
+            </div>
+        </div>
+        <div class="card-body">
+                              <div class="info-row">
+                                  <span class="info-label">Model ID:</span>
+                                  <span class="info-value">{{ model.model_identifier or 'gpt-3.5-turbo' }}</span>
+                              </div>
+                              <div class="info-row">
+                                  <span class="info-label">API地址:</span>
+                <span class="info-value" title="{{ model.api_url }}">{{ model.api_url }}</span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">API Key:</span>
+                <span class="info-value">****************{{ model.api_key[-4:] }}</span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">Token消耗:</span>
+                <span class="info-value">{{ model.token_usage }}</span>
+            </div>
+        </div>
+        <div class="card-footer">
+            <button class="layui-btn layui-btn-xs sci-fi-btn" onclick="testModel('{{ model.id }}', '{{ model.name }}')">
+                <i class="layui-icon">&#xe63a;</i> 测试
+            </button>
+            <button class="layui-btn layui-btn-xs sci-fi-btn" onclick="toggleModel('{{ model.id }}', '{{ 0 if model.is_enabled else 1 }}')">
+                {{ '禁用' if model.is_enabled else '启用' }}
+            </button>
+            <button class="layui-btn layui-btn-xs sci-fi-btn" onclick="editModel('{{ model.id }}')">
+                <i class="layui-icon">&#xe642;</i> 编辑
+            </button>
+            <button class="layui-btn layui-btn-xs layui-btn-danger" style="background-color: transparent; border: 1px solid var(--sci-fi-danger); color: var(--sci-fi-danger);" onclick="deleteModel('{{ model.id }}')">
+                <i class="layui-icon">&#xe640;</i> 删除
+            </button>
+        </div>
+    </div>
+    {% else %}
+    <div style="grid-column: 1 / -1; text-align: center; padding: 50px; color: #666;">
+        暂无配置的 AI 模型
+    </div>
+    {% endfor %}
+</div>
+
+<div class="pagination" id="pagination-container">
+    {% if page > 1 %}
+    <a href="javascript:loadModels({{ page-1 }})">上一页</a>
+    {% endif %}
+    
+    <span>第 {{ page }} 页 / 共 {{ total_pages }} 页</span>
+    
+    {% if page < total_pages %}
+    <a href="javascript:loadModels({{ page+1 }})">下一页</a>
+    {% endif %}
+</div>
+
+<!-- Add/Edit Modal -->
+<div id="modelModal" style="display: none; padding: 20px;">
+    <form class="layui-form" lay-filter="modelForm">
+        <input type="hidden" name="id" id="modelId">
+        <div class="layui-form-item">
+            <label class="layui-form-label" style="color: #aaa;">模型名称</label>
+            <div class="layui-input-block">
+                <input type="text" name="name" required lay-verify="required" placeholder="请输入模型名称" autocomplete="off" class="layui-input">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label" style="color: #aaa;">模型标识</label>
+            <div class="layui-input-block">
+                <input type="text" name="model_identifier" required lay-verify="required" placeholder="例如: gpt-3.5-turbo 或 deepseek-ai/DeepSeek-V3" autocomplete="off" class="layui-input">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label" style="color: #aaa;">API地址</label>
+            <div class="layui-input-block">
+                <input type="text" name="api_url" required lay-verify="required" placeholder="https://api.openai.com/v1/chat/completions" autocomplete="off" class="layui-input">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label" style="color: #aaa;">API Key</label>
+            <div class="layui-input-block">
+                <input type="password" name="api_key" required lay-verify="required" placeholder="sk-..." autocomplete="off" class="layui-input">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label" style="color: #aaa;">系统提示词</label>
+            <div class="layui-input-block">
+                <textarea name="system_prompt" placeholder="请输入系统预设 Prompt" class="layui-textarea"></textarea>
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <div class="layui-input-block">
+                <button class="layui-btn sci-fi-btn" lay-submit lay-filter="saveModel">立即提交</button>
+            </div>
+        </div>
+    </form>
+</div>
+
+<!-- Test Modal -->
+<div id="testModal" style="display: none; padding: 20px;">
+    <div class="chat-container" id="chatContainer">
+        <div class="chat-msg chat-msg-ai">系统: 准备就绪，请发送消息测试模型连接。</div>
+    </div>
+    <div style="display: flex; gap: 10px;">
+        <input type="text" id="testInput" class="layui-input" placeholder="输入测试消息..." style="flex: 1;">
+        <button class="layui-btn sci-fi-btn" id="btnSendTest">发送</button>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script type="application/json" id="models-data">
+    {{ models|tojson|safe }}
+</script>
+<script>
+window.currentPage = Number("{{ page }}");
+var allModels = JSON.parse(document.getElementById('models-data').textContent);
+
+layui.use(['layer', 'jquery', 'form'], function(){
+  var layer = layui.layer;
+  var $ = layui.$;
+  var form = layui.form;
+
+  function escapeHtml(text) {
+    if (!text) return '';
+    return text.replace(/&/g, "&amp;")
+               .replace(/</g, "&lt;")
+               .replace(/>/g, "&gt;")
+               .replace(/"/g, "&quot;")
+               .replace(/'/g, "&#039;");
+}
+
+window.loadModels = function(page) {
+    var loadIndex = layer.load(2, {shade: [0.3, '#000']});
+    $.get('/admin/ai-models', { page: page, ajax: 1 }, function(res) {
+        layer.close(loadIndex);
+        if (res.success) {
+            window.currentPage = res.page;
+            allModels = res.models;
+            renderGrid(res.models);
+            renderPagination(res.page, res.total_pages);
+        } else {
+            layer.msg('加载失败');
+        }
+    });
+};
+
+function renderGrid(models) {
+    var html = '';
+    if (models.length === 0) {
+        html = '<div style="grid-column: 1 / -1; text-align: center; padding: 50px; color: #666;">暂无配置的 AI 模型</div>';
+    } else {
+        models.forEach(function(model) {
+            var statusClass = model.is_enabled ? 'status-active' : 'status-inactive';
+            var statusText = model.is_enabled ? '运行中' : '已停用';
+            var toggleText = model.is_enabled ? '禁用' : '启用';
+            var toggleVal = !model.is_enabled;
+            
+            html += `
+            <div class="sci-fi-card">
+                <div class="card-header">
+                    <div class="model-name">${escapeHtml(model.name)}</div>
+                    <div class="model-status ${statusClass}">${statusText}</div>
+                </div>
+                <div class="card-body">
+                    <div class="info-row">
+                        <span class="info-label">Model ID:</span>
+                        <span class="info-value">${escapeHtml(model.model_identifier || 'gpt-3.5-turbo')}</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">API地址:</span>
+                        <span class="info-value" title="${escapeHtml(model.api_url)}">${escapeHtml(model.api_url)}</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">API Key:</span>
+                        <span class="info-value">****************${model.api_key.slice(-4)}</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">Token消耗:</span>
+                        <span class="info-value">${model.token_usage}</span>
+                    </div>
+                </div>
+                <div class="card-footer">
+                    <button class="layui-btn layui-btn-xs sci-fi-btn" onclick="testModel('${model.id}', '${escapeHtml(model.name)}')">
+                        <i class="layui-icon">&#xe63a;</i> 测试
+                    </button>
+                    <button class="layui-btn layui-btn-xs sci-fi-btn" onclick="toggleModel('${model.id}', ${toggleVal})">
+                        ${toggleText}
+                    </button>
+                    <button class="layui-btn layui-btn-xs sci-fi-btn" onclick="editModel('${model.id}')">
+                        <i class="layui-icon">&#xe642;</i> 编辑
+                    </button>
+                    <button class="layui-btn layui-btn-xs layui-btn-danger" style="background-color: transparent; border: 1px solid var(--sci-fi-danger); color: var(--sci-fi-danger);" onclick="deleteModel('${model.id}')">
+                        <i class="layui-icon">&#xe640;</i> 删除
+                    </button>
+                </div>
+            </div>`;
+        });
+    }
+    $('#model-grid-container').html(html);
+}
+
+function renderPagination(page, total_pages) {
+    var html = '';
+    if (page > 1) {
+        html += '<a href="javascript:loadModels(' + (page - 1) + ')">上一页</a>';
+    }
+    html += '<span>第 ' + page + ' 页 / 共 ' + total_pages + ' 页</span>';
+    if (page < total_pages) {
+        html += '<a href="javascript:loadModels(' + (page + 1) + ')">下一页</a>';
+    }
+    $('#pagination-container').html(html);
+}
+  
+  // Add Model
+  $('#btnAddModel').click(function(){
+      $('#modelId').val('');
+      $('input[name="name"]').val('');
+      $('input[name="api_url"]').val('');
+      $('input[name="api_key"]').val('');
+      $('textarea[name="system_prompt"]').val('');
+      
+      layer.open({
+          type: 1,
+          title: '新增 AI 模型',
+          skin: 'layui-layer-sci-fi',
+          area: ['600px', '500px'],
+          content: $('#modelModal')
+      });
+  });
+  
+  // Edit Model
+  window.editModel = function(id) {
+      // Find model data from local var or fetch? 
+      // We have allModels global variable updated on load
+      var model = allModels.find(m => m.id == id);
+      if(!model) return;
+      
+      $('#modelId').val(model.id);
+      $('input[name="name"]').val(model.name);
+      $('input[name="model_identifier"]').val(model.model_identifier || 'gpt-3.5-turbo');
+      $('input[name="api_url"]').val(model.api_url);
+      $('input[name="api_key"]').val(model.api_key);
+      $('textarea[name="system_prompt"]').val(model.system_prompt);
+      
+      layer.open({
+          type: 1,
+          title: '编辑 AI 模型',
+          skin: 'layui-layer-sci-fi',
+          area: ['600px', '500px'],
+          content: $('#modelModal')
+      });
+  };
+  
+  // Submit Form (Layui Way)
+  form.on('submit(saveModel)', function(data){
+      var field = data.field;
+      var id = field.id; // From hidden input name="id"
+      
+      var url = id ? '/admin/ai-models/edit/' + id : '/admin/ai-models/add';
+      
+      // Layui's data.field contains all inputs with name attribute
+      // field.name, field.api_url, field.api_key, field.model_identifier, field.system_prompt
+      
+      $.ajax({
+          url: url,
+          type: 'POST',
+          data: field,
+          success: function(res) {
+              if(res.success) {
+                  layer.msg('操作成功', {icon: 1});
+                  layer.closeAll('page');
+                  loadModels(window.currentPage);
+              } else {
+                  layer.msg('操作失败: ' + res.message, {icon: 2});
+              }
+          },
+          error: function() {
+              layer.msg('网络请求失败', {icon: 2});
+          }
+      });
+      
+      return false; // Prevent default form submission
+  });
+  
+  // Toggle
+  window.toggleModel = function(id, is_enabled) {
+      if (typeof is_enabled === 'string') {
+          // Handle 'true'/'false' or '1'/'0' strings
+          is_enabled = (is_enabled === 'true' || is_enabled === '1');
+      }
+      $.ajax({
+          url: '/admin/ai-models/toggle/' + id,
+          type: 'POST',
+          contentType: 'application/json',
+          data: JSON.stringify({is_enabled: is_enabled}),
+          success: function(res) {
+              if(res.success) {
+                  layer.msg('状态已更新');
+                  loadModels(window.currentPage);
+              } else {
+                  layer.msg('操作失败');
+              }
+          }
+      });
+  };
+  
+  // Delete
+  window.deleteModel = function(id) {
+      layer.confirm('确定要删除该模型配置吗？此操作不可恢复。', {
+          title: '警告',
+          skin: 'layui-layer-sci-fi'
+      }, function(index){
+          $.ajax({
+              url: '/admin/ai-models/delete/' + id,
+              type: 'POST',
+              success: function(res) {
+                  if(res.success) {
+                      layer.msg('删除成功');
+                      loadModels(window.currentPage);
+                  } else {
+                      layer.msg('删除失败');
+                  }
+              }
+          });
+          layer.close(index);
+      });
+  };
+  
+  // Test
+  var currentTestModelId = null;
+  window.testModel = function(id, name) {
+      currentTestModelId = id;
+      $('#chatContainer').html('<div class="chat-msg chat-msg-ai">系统: 已连接到 [' + escapeHtml(name) + ']，请发送消息测试。</div>');
+      $('#testInput').val('');
+      
+      layer.open({
+          type: 1,
+          title: '模型测试 - ' + name,
+          skin: 'layui-layer-sci-fi',
+          area: ['500px', '450px'],
+          content: $('#testModal')
+      });
+  };
+  
+  $('#btnSendTest').click(function(){
+      sendTestMessage();
+  });
+  
+  $('#testInput').keypress(function(e){
+      if(e.which == 13) sendTestMessage();
+  });
+  
+  function sendTestMessage() {
+      var msg = $('#testInput').val().trim();
+      if(!msg) return;
+      
+      // Append user msg
+      $('#chatContainer').append('<div class="chat-msg chat-msg-user">' + escapeHtml(msg) + '</div>');
+      $('#testInput').val('');
+      var scrollDiv = document.getElementById('chatContainer');
+      scrollDiv.scrollTop = scrollDiv.scrollHeight;
+      
+      var loadIndex = layer.load(2, {shade: [0.1, '#000']});
+      
+      $.ajax({
+          url: '/admin/ai-models/test',
+          type: 'POST',
+          contentType: 'application/json',
+          data: JSON.stringify({
+              model_id: currentTestModelId,
+              message: msg
+          }),
+          success: function(res) {
+              layer.close(loadIndex);
+              if(res.success) {
+                  $('#chatContainer').append('<div class="chat-msg chat-msg-ai">' + escapeHtml(res.reply) + '<br><small style="color: #666">Tokens: ' + res.tokens + '</small></div>');
+              } else {
+                  $('#chatContainer').append('<div class="chat-msg chat-msg-ai" style="color: #ff0055;">Error: ' + escapeHtml(res.message) + '</div>');
+              }
+              scrollDiv.scrollTop = scrollDiv.scrollHeight;
+              
+              // Refresh grid to show new token usage
+              // But don't full reload to avoid closing modal (if we were reloading page)
+              // Since we are using AJAX grid, we *could* refresh the background grid, but maybe not necessary immediately.
+              // Let's just leave it for next refresh.
+          },
+          error: function() {
+              layer.close(loadIndex);
+              $('#chatContainer').append('<div class="chat-msg chat-msg-ai" style="color: #ff0055;">Error: Network Request Failed</div>');
+          }
+      });
+  }
+});
+</script>
+{% endblock %}

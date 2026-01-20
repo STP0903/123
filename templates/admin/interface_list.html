@@ -1,0 +1,240 @@
+{% extends "admin/base.html" %}
+
+{% block content %}
+<style>
+    .pagination {margin-top: 20px; text-align: center;}
+    .pagination a, .pagination span {display: inline-block; padding: 5px 10px; border: 1px solid #e2e2e2; margin: 0 2px; color: #333; text-decoration: none;}
+    .pagination .active {background-color: #009688; color: #fff; border-color: #009688;}
+</style>
+
+<fieldset class="layui-elem-field layui-field-title" style="margin-top: 20px;">
+    <legend>接口管理</legend>
+</fieldset>
+
+<div style="margin-bottom: 10px;">
+    <button class="layui-btn" onclick="addInterface()">
+        <i class="layui-icon">&#xe608;</i> 新增接口
+    </button>
+</div>
+
+<table class="layui-table">
+    <colgroup>
+        <col width="60">
+        <col width="150">
+        <col width="150">
+        <col>
+        <col width="100">
+        <col width="180">
+        <col width="200">
+    </colgroup>
+    <thead>
+        <tr>
+            <th>ID</th>
+            <th>接口名称</th>
+            <th>调用指令</th>
+            <th>接口地址</th>
+            <th>状态</th>
+            <th>创建时间</th>
+            <th>操作</th>
+        </tr> 
+    </thead>
+    <tbody>
+        {% for interface in interfaces %}
+        <tr>
+            <td>{{ interface.id }}</td>
+            <td>{{ interface.name }}</td>
+            <td><span class="layui-badge layui-bg-gray">{{ interface.command }}</span></td>
+            <td>{{ interface.url }}</td>
+            <td>
+                <input type="checkbox" name="switch" lay-skin="switch" lay-text="启用|禁用" 
+                       lay-filter="statusSwitch" value="{{ interface.id }}" 
+                       {{ 'checked' if interface.is_enabled else '' }}>
+            </td>
+            <td>{{ interface.created_at }}</td>
+            <td>
+                <button class="layui-btn layui-btn-xs" 
+                        data-interface="{{ interface|tojson|forceescape }}"
+                        onclick="editInterface(JSON.parse(this.getAttribute('data-interface')))">编辑</button>
+                <button class="layui-btn layui-btn-xs layui-btn-danger" 
+                        onclick="deleteInterface('{{ interface.id }}', '{{ interface.name }}')">删除</button>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<div class="pagination">
+    {% if page > 1 %}
+    <a href="{{ url_for('admin.interface_list', page=page-1) }}">上一页</a>
+    {% endif %}
+    
+    <span>第 {{ page }} 页 / 共 {{ total_pages }} 页</span>
+    
+    {% if page < total_pages %}
+    <a href="{{ url_for('admin.interface_list', page=page+1) }}">下一页</a>
+    {% endif %}
+</div>
+
+<!-- Add/Edit Interface Modal Template -->
+<div id="interfaceModal" style="display: none; padding: 20px;">
+    <form class="layui-form" lay-filter="interfaceForm">
+        <input type="hidden" name="id" id="interfaceId">
+        <div class="layui-form-item">
+            <label class="layui-form-label">接口名称</label>
+            <div class="layui-input-block">
+                <input type="text" name="name" required lay-verify="required" placeholder="请输入接口名称" class="layui-input">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">调用指令</label>
+            <div class="layui-input-block">
+                <input type="text" name="command" required lay-verify="required" placeholder="如：@新闻" class="layui-input">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">接口地址</label>
+            <div class="layui-input-block">
+                <input type="text" name="url" required lay-verify="required|url" placeholder="http://..." class="layui-input">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">Token</label>
+            <div class="layui-input-block">
+                <input type="text" name="token" placeholder="可选填" class="layui-input">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <div class="layui-input-block">
+                <button class="layui-btn" lay-submit lay-filter="saveInterface">保存</button>
+            </div>
+        </div>
+    </form>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+layui.use(['layer', 'form', 'jquery'], function(){
+  var layer = layui.layer;
+  var form = layui.form;
+  var $ = layui.$;
+  
+  // Listen for switch changes
+  form.on('switch(statusSwitch)', function(data){
+      var id = data.value;
+      var isEnabled = data.elem.checked;
+      
+      $.ajax({
+          url: '/admin/interfaces/toggle/' + id,
+          type: 'POST',
+          contentType: 'application/json',
+          data: JSON.stringify({is_enabled: isEnabled}),
+          success: function(res) {
+              if(!res.success) {
+                  layer.msg('操作失败: ' + res.message);
+                  data.elem.checked = !isEnabled;
+                  form.render('checkbox');
+              } else {
+                  layer.msg('操作成功');
+              }
+          },
+          error: function() {
+              layer.msg('网络错误');
+              data.elem.checked = !isEnabled;
+              form.render('checkbox');
+          }
+      });
+  });
+
+  // Open Add Modal
+  window.addInterface = function() {
+      $('#interfaceId').val('');
+      // Clear form
+      form.val("interfaceForm", {
+        "name": "",
+        "command": "",
+        "url": "",
+        "token": ""
+      });
+      
+      layer.open({
+        type: 1,
+        title: '新增接口',
+        area: ['500px', '400px'],
+        content: $('#interfaceModal'),
+        success: function() {
+            form.render();
+        }
+      });
+  };
+  
+  // Open Edit Modal
+  window.editInterface = function(data) {
+      $('#interfaceId').val(data.id);
+      form.val("interfaceForm", {
+        "name": data.name,
+        "command": data.command,
+        "url": data.url,
+        "token": data.token || ""
+      });
+      
+      layer.open({
+        type: 1,
+        title: '编辑接口',
+        area: ['500px', '400px'],
+        content: $('#interfaceModal'),
+        success: function() {
+            form.render();
+        }
+      });
+  };
+  
+  // Submit Form
+  form.on('submit(saveInterface)', function(data){
+      var field = data.field;
+      var id = field.id;
+      var url = id ? '/admin/interfaces/edit/' + id : '/admin/interfaces/add';
+      
+      $.ajax({
+          url: url,
+          type: 'POST',
+          data: field,
+          success: function(res) {
+              if(res.success) {
+                  layer.msg('保存成功', {icon: 1, time: 1000}, function(){
+                      location.reload();
+                  });
+                  layer.closeAll('page');
+              } else {
+                  layer.msg('保存失败: ' + res.message, {icon: 2});
+              }
+          },
+          error: function() {
+              layer.msg('请求失败', {icon: 2});
+          }
+      });
+      return false;
+  });
+  
+  // Delete Interface
+  window.deleteInterface = function(id, name) {
+      layer.confirm('确定要删除接口 "' + name + '" 吗？', function(index){
+          $.ajax({
+              url: '/admin/interfaces/delete/' + id,
+              type: 'POST',
+              success: function(res) {
+                  if(res.success) {
+                      layer.msg('删除成功', {icon: 1, time: 1000}, function(){
+                          location.reload();
+                      });
+                  } else {
+                      layer.msg('删除失败: ' + res.message, {icon: 2});
+                  }
+              }
+          });
+      });
+  };
+});
+</script>
+{% endblock %}

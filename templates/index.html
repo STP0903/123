@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>如屿得水聊天</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap/bootstrap/css/bootstrap.min.css', v='3') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/fontawesome-free-6.4.0-web/css/all.min.css', v='3') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='3') }}">
+</head>
+<body>
+<div id="app-data" 
+     data-user-id="{{ user_id }}" 
+     data-user-role="{{ user_role }}" 
+     data-room-id="{{ room_info.id if room_info else '' }}"
+     data-room-name="{{ current_room }}"
+     data-room-code="{{ room_info.room_code if room_info else '' }}"
+     data-ws-server-url="{{ ws_server_url if ws_server_url else '' }}">
+</div>
+
+<div class="main-container">
+    <!-- Sidebar -->
+    <div class="sidebar">
+        <div class="user-avatar mb-4">
+            <div class="avatar-circle">AD</div>
+        </div>
+        <div class="nav flex-column nav-pills" role="tablist">
+            <a class="nav-link active" href="#"><i class="fas fa-comment-dots"></i></a>
+            <a class="nav-link" href="#" data-bs-toggle="modal" data-bs-target="#createRoomModal" title="创建房间"><i class="fas fa-plus"></i></a>
+            <a class="nav-link" href="#"><i class="fas fa-folder"></i></a>
+            <a class="nav-link" href="#" id="btn-settings"><i class="fas fa-cog"></i></a>
+        </div>
+        <div class="mt-auto mb-3">
+             <a class="nav-link text-white" href="{{ url_for('logout') }}"><i class="fas fa-power-off"></i></a>
+        </div>
+    </div>
+
+    <!-- List Panel -->
+    <div class="list-panel">
+        <div class="panel-header d-flex justify-content-between align-items-center">
+            <h4 class="mb-0">消息</h4>
+            <div>
+                <button class="btn btn-sm btn-light" data-bs-toggle="modal" data-bs-target="#createRoomModal" title="创建房间">
+                    <i class="fas fa-plus"></i>
+                </button>
+                <button class="btn btn-sm btn-light" data-bs-toggle="modal" data-bs-target="#joinRoomModal" title="加入房间">
+                    <i class="fas fa-sign-in-alt"></i>
+                </button>
+            </div>
+        </div>
+        <div class="p-3 pt-0">
+             <div class="input-group search-box">
+                <span class="input-group-text"><i class="fas fa-search"></i></span>
+                <input type="text" class="form-control" placeholder="搜索...">
+            </div>
+        </div>
+        <div class="list-items" id="room-list-container">
+            {% for room in rooms %}
+            <a class="list-item {{ 'active' if room.name == current_room else '' }} text-decoration-none text-reset" href="javascript:void(0);" onclick="switchRoom('{{ room.name }}')">
+                <div class="item-icon bg-purple">{{ room.name[:2] }}</div>
+                <div class="item-info">
+                    <div class="item-title">{{ room.name }}</div>
+                    <div class="item-subtitle text-truncate">{{ room.last_message or '暂无消息' }}</div>
+                </div>
+                <div class="item-meta">
+                    {% if room.unread_count > 0 %}
+                    <span class="badge bg-danger rounded-pill">{{ room.unread_count }}</span>
+                    {% endif %}
+                </div>
+            </a>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Chat Area -->
+    <div class="chat-area">
+        <div class="chat-header">
+            <div class="header-info">
+                <div class="item-icon bg-purple sm">{{ current_room[:2] }}</div>
+                <div>
+                    <h5 class="mb-0">{{ current_room }} 
+                        {% if room_info and room_info.room_code %}
+                        <span class="badge bg-secondary ms-2" style="font-size: 0.7em; cursor: pointer;" title="点击复制" onclick="navigator.clipboard.writeText('{{ room_info.room_code }}'); showToast('房间号已复制');">
+                            ID: {{ room_info.room_code }}
+                        </span>
+                        {% endif %}
+                    </h5>
+                    <small class="text-success"><i class="fas fa-circle"></i> 在线</small>
+                </div>
+            </div>
+            <div class="header-actions">
+                {% if user_role in ['owner', 'admin'] %}
+                <button class="btn btn-icon" id="btn-manage-room" title="房间管理"><i class="fas fa-tasks"></i></button>
+                {% endif %}
+                <button class="btn btn-icon" id="btn-users" title="查看成员"><i class="fas fa-users"></i></button>
+                <button class="btn btn-icon" id="btn-online-users" title="查看在线用户"><i class="fas fa-user-friends"></i></button>
+                <button class="btn btn-icon"><i class="fas fa-phone"></i></button>
+                <button class="btn btn-icon"><i class="fas fa-video"></i></button>
+                <button class="btn btn-icon"><i class="fas fa-ellipsis-v"></i></button>
+            </div>
+        </div>
+        
+        <div class="chat-messages" id="chat-messages">
+            <div class="message-date">今天 {{ server }}</div>
+            <div class="system-message">已连接到服务器。</div>
+            {% if messages %}
+                {% set ns = namespace(found_unread=false) %}
+                {% for msg in messages %}
+                    {% if not ns.found_unread and last_read_message_id is defined and msg.id > last_read_message_id %}
+                        <div class="system-message unread-divider" id="unread-divider">以下为新消息</div>
+                        {% set ns.found_unread = true %}
+                    {% endif %}
+                    
+                    {% if msg.msg_type == 'system' %}
+                        <div class="system-message" data-msg-id="{{ msg.id }}">{{ msg.content }}</div>
+                    {% else %}
+                        <div class="message {{ 'self' if msg.sender == nickname else 'other' }}" data-msg-id="{{ msg.id }}">
+                            <div class="message-sender">{{ msg.sender }}</div>
+                            <div class="message-content" data-msg-type="{{ msg.msg_type }}" data-content="{{ msg.content }}">
+                                {% if msg.msg_type == 'text' %}
+                                    {{ msg.content }}
+                                {% else %}
+                                    <!-- Special content will be hydrated by JS -->
+                                    <div class="spinner-border spinner-border-sm text-secondary" role="status">
+                                        <span class="visually-hidden">Loading...</span>
+                                    </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    {% endif %}
+                {% endfor %}
+            {% endif %}
+        </div>
+        
+        <div class="chat-input-area">
+            <button class="btn btn-icon" id="btn-attach"><i class="fas fa-paperclip"></i></button>
+            <input type="text" class="form-control" id="message-input" placeholder="输入消息...">
+            <button class="btn btn-icon" id="btn-emoji" aria-label="打开表情面板" title="表情"><i class="far fa-smile"></i></button>
+            <button class="btn btn-primary btn-send" id="send-btn"><i class="fas fa-paper-plane"></i></button>
+        </div>
+    </div>
+</div>
+
+<!-- Toast Notification Container -->
+<div class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1080;">
+  <div id="liveToast" class="toast align-items-center text-white bg-primary border-0" role="alert" aria-live="assertive" aria-atomic="true">
+    <div class="d-flex">
+      <div class="toast-body" id="toast-body">
+        Notification Message
+      </div>
+      <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+    </div>
+  </div>
+</div>
+
+<!-- 右侧滑出面板：在线用户列表 -->
+<div class="right-panel" id="right-panel">
+  <div class="right-panel-header">
+    <h6 class="mb-0" id="right-panel-title">在线用户</h6>
+    <button class="btn btn-icon" id="btn-close-panel"><i class="fas fa-times"></i></button>
+  </div>
+  <div class="right-panel-body">
+    <ul class="list-unstyled" id="right-panel-list"></ul>
+  </div>
+</div>
+
+<!-- 全局设置面板 -->
+<div class="settings-panel" id="settings-panel">
+  <div class="settings-panel-header">
+    <h6 class="mb-0">全局设置</h6>
+    <button class="btn btn-icon" id="btn-close-settings"><i class="fas fa-times"></i></button>
+  </div>
+  <div class="settings-panel-body">
+    <div class="form-check form-switch mb-3">
+      <input class="form-check-input" type="checkbox" id="toggle-sfx">
+      <label class="form-check-label" for="toggle-sfx">启用音效</label>
+    </div>
+    <div class="form-check form-switch mb-3">
+      <input class="form-check-input" type="checkbox" id="toggle-mute">
+      <label class="form-check-label" for="toggle-mute">静音</label>
+    </div>
+    <div class="mb-3">
+      <label class="form-label" for="range-volume">音量</label>
+      <input type="range" class="form-range" id="range-volume" min="0" max="1" step="0.05">
+    </div>
+  </div>
+</div>
+
+<!-- 声效音频资源 -->
+<audio id="sfx-user-join" src="{{ url_for('static', filename='MP3/usercoming.mp3', v='3') }}" preload="auto"></audio>
+<audio id="sfx-msg-incoming" src="{{ url_for('static', filename='MP3/msgcoming.mp3', v='3') }}" preload="auto"></audio>
+<audio id="sfx-self-send" src="{{ url_for('static', filename='MP3/usersendmsg.mp3', v='3') }}" preload="auto"></audio>
+<audio id="sfx-user-leave" src="{{ url_for('static', filename='MP3/userleaving.mp3', v='3') }}" preload="auto"></audio>
+
+<!-- Context Menu -->
+<div id="user-context-menu" class="dropdown-menu" style="display: none; position: absolute; z-index: 9999;">
+  <a class="dropdown-item text-danger" href="#" data-action="kick">踢出房间</a>
+  <a class="dropdown-item text-warning" href="#" data-action="ban">永久封禁</a>
+  <a class="dropdown-item" href="#" data-action="mute">禁言/解禁</a>
+  <div class="dropdown-divider"></div>
+  <a class="dropdown-item" href="#" data-action="promote">设为房管/撤销</a>
+</div>
+
+<script src="{{ url_for('static', filename='vendor/jquery/jquery.min.js', v='3') }}"></script>
+<script>
+    window.currentUserNickname = "{{ nickname }}";
+</script>
+<!-- Emoji 表情面板（浮动） -->
+<div class="emoji-panel" id="emoji-panel">
+  <div class="emoji-panel-header">
+    <h6 class="mb-0">选择表情</h6>
+    <button class="btn btn-icon" id="btn-close-emoji"><i class="fas fa-times"></i></button>
+  </div>
+  <div class="emoji-panel-body">
+    <div class="emoji-grid" id="emoji-grid"></div>
+  </div>
+</div>
+
+<!-- 附件上滑面板 -->
+<div class="attach-panel" id="attach-panel">
+  <div class="attach-panel-header">
+    <h6 class="mb-0">添加附件</h6>
+    <button class="btn btn-icon" id="btn-close-attach"><i class="fas fa-times"></i></button>
+  </div>
+  <div class="attach-panel-body">
+    <div class="row g-3">
+      <div class="col-12">
+        <label class="form-label">添加表情包（图片，支持多选）</label>
+        <input type="file" class="form-control" id="input-stickers" accept="image/*" multiple>
+      </div>
+      <div class="col-12">
+        <label class="form-label">上传照片</label>
+        <input type="file" class="form-control" id="input-image" accept="image/*">
+      </div>
+      <div class="col-12">
+        <label class="form-label">上传视频</label>
+        <input type="file" class="form-control" id="input-video" accept="video/*">
+      </div>
+      <div class="col-12">
+        <label class="form-label">上传文件</label>
+        <input type="file" class="form-control" id="input-file">
+      </div>
+      <div class="col-12">
+        <label class="form-label">发送链接</label>
+        <div class="input-group">
+          <input type="text" class="form-control" id="input-link" placeholder="粘贴链接，例如 https://...">
+          <button class="btn btn-outline-primary" id="btn-send-link">发送</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Create Room Modal -->
+<div class="modal fade" id="createRoomModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">创建房间</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <form id="createRoomForm">
+          <div class="mb-3">
+            <label for="roomNameInput" class="form-label">房间名称</label>
+            <input type="text" class="form-control" id="roomNameInput" required>
+          </div>
+          <div id="createRoomError" class="text-danger small"></div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+        <button type="button" class="btn btn-primary" id="btnCreateRoomConfirm">创建</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Join Room Modal -->
+<div class="modal fade" id="joinRoomModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">加入房间</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <form id="joinRoomForm">
+          <div class="mb-3">
+            <label for="joinRoomNameInput" class="form-label">房间名称 或 房间号</label>
+            <input type="text" class="form-control" id="joinRoomNameInput" placeholder="请输入名称或6位数字房间号" required>
+          </div>
+           <div id="joinRoomError" class="text-danger small"></div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+        <button type="button" class="btn btn-primary" id="btnJoinRoomConfirm">加入</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Add Friend Modal -->
+<div class="modal fade" id="addFriendModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">添加好友</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <form id="addFriendForm">
+          <div class="mb-3">
+            <label for="friendIdInput" class="form-label">用户ID</label>
+            <input type="number" class="form-control" id="friendIdInput" placeholder="请输入用户ID" required>
+          </div>
+          <div id="addFriendError" class="text-danger small"></div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+        <button type="button" class="btn btn-primary" id="btnAddFriendConfirm">添加</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Room Management Modal -->
+<div class="modal fade" id="roomManagementModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">房间管理</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <ul class="nav nav-tabs mb-3" id="roomMgmtTab" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="mgmt-members-tab" data-bs-toggle="tab" data-bs-target="#mgmt-members" type="button" role="tab">成员列表</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="mgmt-banned-tab" data-bs-toggle="tab" data-bs-target="#mgmt-banned" type="button" role="tab">封禁名单</button>
+            </li>
+        </ul>
+        <div class="tab-content" id="roomMgmtTabContent">
+            <!-- Members Tab -->
+            <div class="tab-pane fade show active" id="mgmt-members" role="tabpanel">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h6>当前成员 (<span id="mgmt-members-count">0</span>)</h6>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead>
+                            <tr>
+                                <th>用户</th>
+                                <th>角色</th>
+                                <th>状态</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="mgmt-members-tbody">
+                            <!-- Populated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            
+            <!-- Banned Users Tab -->
+            <div class="tab-pane fade" id="mgmt-banned" role="tabpanel">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h6>已封禁用户 (<span id="mgmt-banned-count">0</span>)</h6>
+                </div>
+                 <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead>
+                            <tr>
+                                <th>用户</th>
+                                <th>封禁时间</th>
+                                <th>理由</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="mgmt-banned-tbody">
+                            <!-- Populated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Members Modal -->
+<div class="modal fade" id="membersModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">成员列表 (<span id="members-count">0</span>)</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div class="list-group list-group-flush" id="members-list-container">
+            <!-- Loaded via JS -->
+            <div class="text-center p-3"><div class="spinner-border text-primary" role="status"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Online Users Modal -->
+<div class="modal fade" id="onlineUsersModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">在线用户 (<span id="online-users-count">0</span>)</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <ul class="list-group list-group-flush" id="online-users">
+            <!-- Loaded via JS -->
+            <li class="list-group-item text-center text-muted">暂无在线用户</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Friends Modal -->
+<div class="modal fade" id="friendsModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">我的好友</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <ul class="nav nav-tabs mb-3" id="friendsTab" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="list-tab" data-bs-toggle="tab" data-bs-target="#friends-list" type="button" role="tab">好友列表</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="add-tab" data-bs-toggle="tab" data-bs-target="#add-friend" type="button" role="tab">添加好友</button>
+            </li>
+        </ul>
+        <div class="tab-content" id="friendsTabContent">
+            <div class="tab-pane fade show active" id="friends-list" role="tabpanel">
+                <div id="friendsListContainer" class="list-group list-group-flush">
+                    <!-- Loaded via JS -->
+                    <div class="text-center text-muted mt-3">加载中...</div>
+                </div>
+            </div>
+            <div class="tab-pane fade" id="add-friend" role="tabpanel">
+                <div class="mb-3 text-center">
+                    <p class="mb-2">我的 ID</p>
+                    <div class="input-group justify-content-center mb-3" style="max-width: 300px; margin: 0 auto;">
+                        <input type="text" class="form-control text-center" value="{{ user_id }}" readonly id="myUserId">
+                        <button class="btn btn-outline-secondary" type="button" onclick="navigator.clipboard.writeText(document.getElementById('myUserId').value); showToast('ID已复制');">
+                            <i class="fas fa-copy"></i>
+                        </button>
+                    </div>
+                </div>
+                <hr>
+                <form id="addFriendForm">
+                    <div class="mb-3">
+                        <label for="friendIdInput" class="form-label">输入好友 ID</label>
+                        <input type="number" class="form-control" id="friendIdInput" placeholder="请输入对方的数字 ID" required>
+                    </div>
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-primary">发送好友请求</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+    // Minimal inline script for toast if main.js fails or loads late, 
+    // but main.js should handle most logic.
+    function showToast(message) {
+        const toastEl = document.getElementById('liveToast');
+        const toastBody = document.getElementById('toast-body');
+        if(toastEl && toastBody) {
+            toastBody.textContent = message;
+            const toast = new bootstrap.Toast(toastEl);
+            toast.show();
+        }
+    }
+</script>
+
+<script src="{{ url_for('static', filename='vendor/bootstrap/bootstrap/js/bootstrap.min.js', v='4') }}"></script>
+<script src="{{ url_for('static', filename='js/main.js', v='5') }}"></script>
+</body>
+</html>

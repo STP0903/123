@@ -1,0 +1,90 @@
+{% extends "admin/base.html" %}
+
+{% block content %}
+<style>
+    .pagination {margin-top: 20px; text-align: center;}
+    .pagination a, .pagination span {display: inline-block; padding: 5px 10px; border: 1px solid #e2e2e2; margin: 0 2px; color: #333; text-decoration: none;}
+    .pagination .active {background-color: #009688; color: #fff; border-color: #009688;}
+</style>
+
+<fieldset class="layui-elem-field layui-field-title" style="margin-top: 20px;">
+    <legend>房间管理</legend>
+</fieldset>
+
+<table class="layui-table">
+    <colgroup>
+        <col width="60">
+        <col width="200">
+        <col width="100">
+        <col width="120">
+        <col width="100">
+        <col>
+        <col width="150">
+    </colgroup>
+    <thead>
+        <tr>
+            <th>ID</th>
+            <th>房间名</th>
+            <th>房间码</th>
+            <th>房主</th>
+            <th>人数</th>
+            <th>创建时间</th>
+            <th>操作</th>
+        </tr> 
+    </thead>
+    <tbody>
+        {% for room in rooms %}
+        <tr>
+            <td>{{ room.id }}</td>
+            <td>{{ room.name }}</td>
+            <td>{{ room.room_code }}</td>
+            <td>{{ room.owner_name or '无' }}</td>
+            <td><span class="layui-badge layui-bg-blue">{{ room.member_count }}</span></td>
+            <td>{{ room.created_at }}</td>
+            <td>
+                <button class="layui-btn layui-btn-xs layui-btn-danger" onclick="deleteRoom('{{ room.id }}')">删除</button>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<div class="pagination">
+    {% if page > 1 %}
+    <a href="{{ url_for('admin.room_list', page=page-1) }}">上一页</a>
+    {% endif %}
+    
+    <span>第 {{ page }} 页 / 共 {{ total_pages }} 页</span>
+    
+    {% if page < total_pages %}
+    <a href="{{ url_for('admin.room_list', page=page+1) }}">下一页</a>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+layui.use(['layer', 'jquery'], function(){
+  var layer = layui.layer;
+  var $ = layui.$;
+  
+  window.deleteRoom = function(id) {
+      layer.confirm('确定要删除该房间吗？此操作不可恢复，将删除房间内所有消息和成员记录。', function(index){
+          $.ajax({
+              url: '/admin/rooms/delete/' + id,
+              type: 'POST',
+              success: function(res) {
+                  if(res.success) {
+                      layer.msg('删除成功');
+                      location.reload();
+                  } else {
+                      layer.msg('删除失败: ' + res.message);
+                  }
+              }
+          });
+          layer.close(index);
+      });
+  };
+});
+</script>
+{% endblock %}

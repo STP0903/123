@@ -1,0 +1,555 @@
+{% extends "admin/base.html" %}
+
+{% block title %}数字大屏 - 监控中心{% endblock %}
+
+{% block content %}
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+<style>
+    /* Force Dark Theme on Layui Body for this page only */
+    .layui-body {
+        background-color: #0b1120 !important;
+        overflow-y: auto !important; /* Allow scrolling */
+    }
+    
+    /* Dark Theme Dashboard Styles */
+    .dashboard-container {
+        /* padding: 20px; base.html already adds padding: 15px, so we can reduce or keep it */
+        background-color: #0b1120;
+        min-height: calc(100vh - 100px); /* Adjust for header/footer */
+        color: #e0e0e0;
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    .card-panel {
+        background: #151e32;
+        border-radius: 8px;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+        padding: 20px;
+        margin-bottom: 20px;
+        height: 100%;
+        border: 1px solid #2a3b55;
+        color: #fff;
+    }
+    .layui-card-header {
+        color: #fff;
+        border-bottom: 1px solid #2a3b55;
+        background: transparent; /* Remove default layui header bg */
+    }
+    
+    .stat-card {
+        text-align: center;
+        padding: 20px;
+        color: #fff;
+        border-radius: 8px;
+        position: relative;
+        overflow: hidden;
+        box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        height: 120px; /* Fixed height for consistency */
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+    }
+    .stat-card h3 {
+        font-size: 36px;
+        font-weight: bold;
+        margin-bottom: 5px;
+        text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+    }
+    .stat-card p {
+        font-size: 14px;
+        opacity: 0.9;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+    }
+    
+    .bg-blue { background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%); }
+    .bg-green { background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%); }
+    .bg-orange { background: linear-gradient(135deg, #f12711 0%, #f5af19 100%); }
+    .bg-red { background: linear-gradient(135deg, #cb2d3e 0%, #ef473a 100%); }
+    
+    .chart-container {
+        height: 350px;
+        width: 100%;
+    }
+    
+    .alert-list {
+        max-height: 350px;
+        overflow-y: auto;
+    }
+    .alert-list::-webkit-scrollbar {
+        width: 6px;
+    }
+    .alert-list::-webkit-scrollbar-thumb {
+        background: #2a3b55; 
+        border-radius: 3px;
+    }
+    
+    .alert-item {
+        padding: 10px;
+        border-bottom: 1px solid #2a3b55;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        transition: background 0.3s;
+    }
+    .alert-item:hover {
+        background: rgba(255,255,255,0.05);
+    }
+    .alert-item:last-child { border-bottom: none; }
+    .alert-time { color: #888; font-size: 12px; font-family: monospace; }
+    .alert-content { color: #ccc; }
+    .alert-user { font-weight: bold; color: #ff6b81; }
+    
+    .ai-monitor-panel {
+        background: #0f172a;
+        color: #fff;
+        border: 1px solid #1e293b;
+    }
+    .ai-monitor-header {
+        border-bottom: 1px solid #1e293b;
+        padding-bottom: 10px;
+        margin-bottom: 10px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+    .ai-log {
+        height: 180px;
+        overflow-y: auto;
+        font-family: 'Consolas', monospace;
+        font-size: 13px;
+        color: #4ade80;
+        background: #000;
+        padding: 15px;
+        border-radius: 4px;
+        margin-bottom: 10px;
+        box-shadow: inset 0 0 10px rgba(0,0,0,0.5);
+        border: 1px solid #333;
+    }
+    .ai-log div {
+        margin-bottom: 5px;
+        word-break: break-all;
+    }
+    .ai-input-area {
+        display: flex;
+        gap: 10px;
+    }
+    .ai-response {
+        background: rgba(255,255,255,0.05);
+        padding: 15px;
+        border-radius: 4px;
+        margin-top: 10px;
+        max-height: 300px;
+        overflow-y: auto;
+        border: 1px solid #2a3b55;
+        font-size: 14px;
+        line-height: 1.6;
+    }
+    
+    /* Markdown Styles for Dark Mode */
+    .ai-response table {
+        border-collapse: collapse;
+        width: 100%;
+        margin: 10px 0;
+        color: #ccc;
+    }
+    .ai-response th, .ai-response td {
+        border: 1px solid #444;
+        padding: 8px;
+        text-align: left;
+    }
+    .ai-response th {
+        background-color: #2a3b55;
+    }
+    
+    /* Input Styling */
+    #ai-query {
+        background: #1e293b;
+        border: 1px solid #334155;
+        color: #fff;
+    }
+    #ai-query::placeholder {
+        color: #64748b;
+    }
+
+    /* Tab Styles Override */
+    .layui-tab-title { border-bottom-color: #2a3b55; color: #ccc; }
+    .layui-tab-brief>.layui-tab-title .layui-this { color: #fff; }
+    .layui-tab-brief>.layui-tab-more li.layui-this:after, .layui-tab-brief>.layui-tab-title .layui-this:after { border-bottom: 2px solid #36a2eb; }
+</style>
+
+<div class="dashboard-container">
+    <div class="layui-row layui-col-space20">
+        <!-- Top Stats -->
+        <div class="layui-col-md3">
+            <div class="stat-card bg-blue">
+                <h3 id="total-users">0</h3>
+                <p>总用户数</p>
+                <i class="layui-icon layui-icon-user" style="position: absolute; right: 10px; bottom: 10px; font-size: 40px; opacity: 0.3;"></i>
+            </div>
+        </div>
+        <div class="layui-col-md3">
+            <div class="stat-card bg-green">
+                <h3 id="active-rooms">0</h3>
+                <p>今日活跃房间</p>
+                <i class="layui-icon layui-icon-home" style="position: absolute; right: 10px; bottom: 10px; font-size: 40px; opacity: 0.3;"></i>
+            </div>
+        </div>
+        <div class="layui-col-md3">
+            <div class="stat-card bg-orange">
+                <h3 id="today-messages">0</h3>
+                <p>今日消息数</p>
+                <i class="layui-icon layui-icon-dialogue" style="position: absolute; right: 10px; bottom: 10px; font-size: 40px; opacity: 0.3;"></i>
+            </div>
+        </div>
+        <div class="layui-col-md3">
+            <div class="stat-card bg-red">
+                <h3 id="recent-alerts-count">0</h3>
+                <p>近期预警</p>
+                <i class="layui-icon layui-icon-notice" style="position: absolute; right: 10px; bottom: 10px; font-size: 40px; opacity: 0.3;"></i>
+            </div>
+        </div>
+    </div>
+
+    <div class="layui-row layui-col-space20">
+        <!-- Main Chart: Message Trends -->
+        <div class="layui-col-md8">
+            <div class="card-panel">
+                <div class="layui-card-header">近7日消息趋势 & 房间活跃度</div>
+                <div id="trend-chart" class="chart-container"></div>
+            </div>
+        </div>
+        
+        <!-- Pie Chart: Room Distribution -->
+        <div class="layui-col-md4">
+            <div class="card-panel">
+                <div class="layui-card-header">房间消息分布</div>
+                <div id="pie-chart" class="chart-container" style="height: 160px;"></div>
+                <div class="layui-card-header" style="border-top: 1px solid #eee; padding-top: 10px; margin-top: 10px;">今日活跃用户 Top 5</div>
+                <div id="bar-chart" class="chart-container" style="height: 160px;"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="layui-row layui-col-space20">
+        <!-- Security Monitor & Joins (Left) -->
+        <div class="layui-col-md6">
+            <div class="card-panel" style="height: 500px; overflow: hidden;">
+                <div class="layui-tab layui-tab-brief" lay-filter="monitorTab">
+                    <ul class="layui-tab-title">
+                        <li class="layui-this"><i class="layui-icon layui-icon-notice"></i> 实时预警监控</li>
+                        <li><i class="layui-icon layui-icon-user"></i> 进房记录</li>
+                    </ul>
+                    <div class="layui-tab-content" style="height: 430px; overflow-y: auto;">
+                        <div class="layui-tab-item layui-show">
+                            <div class="alert-list" id="alert-list"></div>
+                        </div>
+                        <div class="layui-tab-item">
+                            <div class="alert-list" id="join-list"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- AI Monitor & Analysis (Right) -->
+        <div class="layui-col-md6">
+            <div class="card-panel ai-monitor-panel" style="height: 500px;">
+                <div class="ai-monitor-header">
+                    <span><i class="layui-icon layui-icon-engine"></i> AI 智能态势感知报告</span>
+                    <div>
+                        <span class="layui-badge layui-bg-blue" id="ai-status">Ready</span>
+                        <button class="layui-btn layui-btn-xs layui-btn-normal" onclick="generateReport()">生成报告</button>
+                    </div>
+                </div>
+                <div class="ai-log" id="ai-log" style="height: 150px;">
+                    <div>> 系统监控已启动...</div>
+                    <div>> 正在连接数据源...</div>
+                    <div>> 实时检测异常行为...</div>
+                </div>
+                <div class="ai-input-area">
+                    <input type="text" id="ai-query" class="layui-input" placeholder="输入指令或提问..." style="border: none;">
+                    <button class="layui-btn layui-btn-normal" onclick="askAI()">发送</button>
+                </div>
+                <div class="ai-response" id="ai-response-container" style="display:none; height: 200px; overflow-y: auto; margin-top: 10px;">
+                    <div id="ai-response-content"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+    var trendChart, pieChart, barChart;
+
+    layui.use(['layer', 'element'], function(){
+        var layer = layui.layer;
+        
+        // Initialize Charts
+        trendChart = echarts.init(document.getElementById('trend-chart'));
+        pieChart = echarts.init(document.getElementById('pie-chart'));
+        barChart = echarts.init(document.getElementById('bar-chart'));
+        
+        // Initial Data Load
+        loadDashboardData();
+        
+        // Auto refresh every 5 seconds for real-time feel
+        setInterval(loadDashboardData, 5000);
+        
+        // Handle Enter key in AI input
+        document.getElementById('ai-query').addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') {
+                askAI();
+            }
+        });
+    });
+
+    function loadDashboardData() {
+        fetch('/admin/dashboard/data')
+            .then(response => response.json())
+            .then(data => {
+                if(data.error) {
+                    console.error('Data error:', data.error);
+                    return;
+                }
+                
+                // Update Stats
+                document.getElementById('total-users').innerText = data.total_users;
+                document.getElementById('active-rooms').innerText = data.active_rooms_today;
+                document.getElementById('today-messages').innerText = data.messages_today;
+                document.getElementById('recent-alerts-count').innerText = data.recent_alerts.length;
+                
+                // Update Trend Chart (Bar + Line)
+                updateTrendChart(data.message_stats);
+                
+                // Update Pie Chart
+                updatePieChart(data.room_distribution);
+
+                // Update Bar Chart
+                updateBarChart(data.top_users);
+                
+                // Update Alerts
+                updateAlerts(data.recent_alerts);
+                
+                // Update Joins
+                if(data.recent_joins) {
+                    updateJoins(data.recent_joins);
+                }
+            })
+            .catch(error => console.error('Error fetching dashboard data:', error));
+    }
+
+    function updateTrendChart(stats) {
+        const dates = stats.map(item => item.date);
+        const counts = stats.map(item => item.count);
+        
+        const option = {
+            tooltip: { trigger: 'axis' },
+            legend: { data: ['消息数量'] },
+            xAxis: { type: 'category', data: dates },
+            yAxis: { type: 'value' },
+            series: [{
+                name: '消息数量',
+                type: 'line',
+                smooth: true,
+                data: counts,
+                areaStyle: {
+                    opacity: 0.3
+                },
+                itemStyle: { color: '#36a2eb' }
+            }]
+        };
+        trendChart.setOption(option);
+    }
+
+    function updatePieChart(distribution) {
+        const data = distribution.map(item => ({
+            value: item.count,
+            name: item.room_name
+        }));
+        
+        const option = {
+            tooltip: { trigger: 'item' },
+            legend: { top: '5%', left: 'center' },
+            series: [{
+                name: '房间消息',
+                type: 'pie',
+                radius: ['40%', '70%'],
+                avoidLabelOverlap: false,
+                itemStyle: {
+                    borderRadius: 10,
+                    borderColor: '#fff',
+                    borderWidth: 2
+                },
+                label: { show: false, position: 'center' },
+                emphasis: {
+                    label: { show: true, fontSize: 20, fontWeight: 'bold' }
+                },
+                data: data
+            }]
+        };
+        pieChart.setOption(option);
+    }
+
+    function updateBarChart(users) {
+        const names = users.map(item => item.username);
+        const counts = users.map(item => item.message_count);
+        
+        const option = {
+            tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+            grid: { left: '3%', right: '4%', bottom: '3%', top: '3%', containLabel: true },
+            xAxis: { type: 'value', splitLine: { show: false } },
+            yAxis: { type: 'category', data: names, axisTick: { alignWithLabel: true } },
+            series: [{
+                name: '消息数',
+                type: 'bar',
+                barWidth: '60%',
+                data: counts,
+                itemStyle: { color: '#ffcd56' }
+            }]
+        };
+        barChart.setOption(option);
+    }
+
+    function updateAlerts(alerts) {
+        const list = document.getElementById('alert-list');
+        list.innerHTML = '';
+        
+        if (alerts.length === 0) {
+            list.innerHTML = '<div style="text-align:center; padding:20px; color:#999;">暂无预警信息</div>';
+            return;
+        }
+        
+        alerts.forEach(alert => {
+            const item = document.createElement('div');
+            item.className = 'alert-item';
+            item.innerHTML = `
+                <div>
+                    <div><span class="alert-user">${alert.username}</span> 在 [${alert.room_name}]</div>
+                    <div class="alert-content">"${alert.content}"</div>
+                </div>
+                <div class="alert-time">${alert.created_at}</div>
+            `;
+            list.appendChild(item);
+        });
+    }
+
+    function updateJoins(joins) {
+        const list = document.getElementById('join-list');
+        list.innerHTML = '';
+        
+        if (!joins || joins.length === 0) {
+            list.innerHTML = '<div style="text-align:center; padding:20px; color:#999;">暂无进房记录</div>';
+            return;
+        }
+        
+        joins.forEach(join => {
+            const item = document.createElement('div');
+            item.className = 'alert-item';
+            item.innerHTML = `
+                <div>
+                    <div><span style="font-weight:bold; color:#36a2eb;">${join.username}</span> 进入了 [${join.room_name}]</div>
+                </div>
+                <div class="alert-time">${join.joined_at}</div>
+            `;
+            list.appendChild(item);
+        });
+    }
+
+    function refreshData() {
+        loadDashboardData();
+        layer.msg('数据已刷新');
+    }
+
+    function generateReport() {
+        const prompt = "基于当前系统各项数据，生成一份详细的系统运行态势感知报告，包含用户活跃度、安全预警分析及建议。";
+        document.getElementById('ai-query').value = prompt;
+        askAI();
+    }
+
+    function askAI() {
+        const query = document.getElementById('ai-query').value;
+        if (!query) return;
+
+        const log = document.getElementById('ai-log');
+        const statusBadge = document.getElementById('ai-status');
+        const responseContainer = document.getElementById('ai-response-container');
+        const responseContent = document.getElementById('ai-response-content');
+
+        // Reset UI
+        responseContainer.style.display = 'block';
+        responseContent.innerHTML = '';
+        statusBadge.className = 'layui-badge layui-bg-orange';
+        statusBadge.innerText = 'Thinking...';
+        
+        log.innerHTML += `<div>> 用户指令: ${query}</div>`;
+        log.scrollTop = log.scrollHeight;
+
+        fetch('/admin/dashboard/ai_analysis', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ message: query })
+        }).then(response => {
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+            
+            let rawMarkdown = '';
+            
+            function readStream() {
+                reader.read().then(({ done, value }) => {
+                    if (done) {
+                        statusBadge.className = 'layui-badge layui-bg-green';
+                        statusBadge.innerText = 'Completed';
+                        log.innerHTML += `<div>> 执行完成</div>`;
+                        log.scrollTop = log.scrollHeight;
+                        return;
+                    }
+
+                    const chunk = decoder.decode(value, { stream: true });
+                    const lines = chunk.split('\n\n');
+                    
+                    lines.forEach(line => {
+                        if (line.startsWith('event: status')) {
+                             try {
+                                const parts = line.split('\n');
+                                const dataPart = parts.find(p => p.startsWith('data: '));
+                                if (dataPart) {
+                                    const data = JSON.parse(dataPart.substring(6));
+                                    log.innerHTML += `<div>> ${data.message}</div>`;
+                                    log.scrollTop = log.scrollHeight;
+                                }
+                            } catch(e) {}
+                        } else if (line.startsWith('data: ')) {
+                            const dataStr = line.substring(6);
+                            if (dataStr.trim() === '[DONE]') return;
+                            
+                            try {
+                                const data = JSON.parse(dataStr);
+                                if (data.error) {
+                                    log.innerHTML += `<div style="color:red">> Error: ${data.error}</div>`;
+                                } else if (data.choices && data.choices[0].delta.content) {
+                                    rawMarkdown += data.choices[0].delta.content;
+                                    responseContent.innerHTML = marked.parse(rawMarkdown);
+                                }
+                            } catch (e) {}
+                        }
+                    });
+                    readStream();
+                });
+            }
+
+            readStream();
+        }).catch(err => {
+            console.error(err);
+            statusBadge.className = 'layui-badge layui-bg-red';
+            statusBadge.innerText = 'Error';
+            log.innerHTML += `<div style="color:red">> 通信错误</div>`;
+        });
+    }
+</script>
+{% endblock %}

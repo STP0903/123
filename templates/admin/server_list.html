@@ -1,0 +1,287 @@
+{% extends "admin/base.html" %}
+
+{% block content %}
+<style>
+    .pagination {margin-top: 20px; text-align: center;}
+    .pagination a, .pagination span {display: inline-block; padding: 5px 10px; border: 1px solid #e2e2e2; margin: 0 2px; color: #333; text-decoration: none;}
+    .pagination .active {background-color: #009688; color: #fff; border-color: #009688;}
+    
+    /* Grid Layout */
+    .server-grid {
+        display: flex;
+        flex-wrap: wrap;
+        margin: -10px;
+    }
+    .server-item {
+        width: 25%; /* 4 items per row */
+        padding: 10px;
+        box-sizing: border-box;
+    }
+    .server-card {
+        border: 1px solid #e2e2e2;
+        padding: 15px;
+        border-radius: 4px;
+        background: #fff;
+        transition: box-shadow 0.3s;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+    }
+    .server-card:hover {
+        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+    .server-name {
+        font-size: 16px;
+        font-weight: bold;
+        margin-bottom: 10px;
+        color: #333;
+    }
+    .server-url {
+        font-size: 14px;
+        color: #666;
+        word-break: break-all;
+        margin-bottom: 15px;
+    }
+    .server-actions {
+        text-align: right;
+        border-top: 1px solid #eee;
+        padding-top: 10px;
+    }
+    
+    /* Responsive */
+    @media screen and (max-width: 1200px) {
+        .server-item { width: 33.33%; }
+    }
+    @media screen and (max-width: 992px) {
+        .server-item { width: 50%; }
+    }
+    @media screen and (max-width: 768px) {
+        .server-item { width: 100%; }
+    }
+</style>
+
+<fieldset class="layui-elem-field layui-field-title" style="margin-top: 20px;">
+    <legend>WS服务器管理</legend>
+</fieldset>
+
+<div class="layui-btn-group" style="margin-bottom: 15px;">
+    <button class="layui-btn" id="btnAddServer"><i class="layui-icon">&#xe654;</i> 添加服务器</button>
+</div>
+
+<div class="server-grid" id="server-grid-container">
+    {% for server in servers %}
+    <div class="server-item">
+        <div class="server-card">
+            <div>
+                <div class="server-name">{{ server.name }}</div>
+                <div class="server-url">
+                    <i class="layui-icon">&#xe64c;</i> {{ server.url }}
+                </div>
+            </div>
+            <div class="server-actions">
+                <button class="layui-btn layui-btn-xs layui-btn-normal" onclick="testConnection('{{ server.url }}')">测试连接</button>
+                <button class="layui-btn layui-btn-xs layui-btn-danger" onclick="deleteServer('{{ server.id }}')">删除</button>
+            </div>
+        </div>
+    </div>
+    {% else %}
+    <div style="width: 100%; text-align: center; padding: 20px; color: #999;">暂无配置的服务器</div>
+    {% endfor %}
+</div>
+
+<div class="pagination" id="pagination-container">
+    {% if page > 1 %}
+    <a href="javascript:loadServers({{ page-1 }})">上一页</a>
+    {% endif %}
+    
+    <span>第 {{ page }} 页 / 共 {{ total_pages }} 页</span>
+    
+    {% if page < total_pages %}
+    <a href="javascript:loadServers({{ page+1 }})">下一页</a>
+    {% endif %}
+</div>
+
+<!-- Add Server Modal -->
+<div id="addServerModal" style="display: none; padding: 20px;">
+    <form class="layui-form">
+        <div class="layui-form-item">
+            <label class="layui-form-label">名称</label>
+            <div class="layui-input-block">
+                <input type="text" name="name" required lay-verify="required" placeholder="如：本地服务" autocomplete="off" class="layui-input">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">地址</label>
+            <div class="layui-input-block">
+                <input type="text" name="url" required lay-verify="required" placeholder="如：ws://127.0.0.1:5000/ws" autocomplete="off" class="layui-input">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <div class="layui-input-block">
+                <button class="layui-btn" lay-submit lay-filter="addServerForm">立即提交</button>
+            </div>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+window.currentPage = Number("{{ page }}");
+
+function escapeHtml(text) {
+    if (!text) return '';
+    return text.replace(/&/g, "&amp;")
+               .replace(/</g, "&lt;")
+               .replace(/>/g, "&gt;")
+               .replace(/"/g, "&quot;")
+               .replace(/'/g, "&#039;");
+}
+
+window.loadServers = function(page) {
+    var loadIndex = layer.load(2);
+    $.get('/admin/servers', { page: page, ajax: 1 }, function(res) {
+        layer.close(loadIndex);
+        if (res.success) {
+            window.currentPage = res.page;
+            renderGrid(res.servers);
+            renderPagination(res.page, res.total_pages);
+        } else {
+            layer.msg('加载失败');
+        }
+    });
+};
+
+function renderGrid(servers) {
+    var html = '';
+    if (servers.length === 0) {
+        html = '<div style="width: 100%; text-align: center; padding: 20px; color: #999;">暂无配置的服务器</div>';
+    } else {
+        servers.forEach(function(server) {
+            html += '<div class="server-item"><div class="server-card">';
+            html += '<div><div class="server-name">' + escapeHtml(server.name) + '</div>';
+            html += '<div class="server-url"><i class="layui-icon">&#xe64c;</i> ' + escapeHtml(server.url) + '</div></div>';
+            html += '<div class="server-actions">';
+            html += '<button class="layui-btn layui-btn-xs layui-btn-normal" onclick="testConnection(\'' + escapeHtml(server.url) + '\')">测试连接</button> ';
+            html += '<button class="layui-btn layui-btn-xs layui-btn-danger" onclick="deleteServer(\'' + server.id + '\')">删除</button>';
+            html += '</div></div></div>';
+        });
+    }
+    $('#server-grid-container').html(html);
+}
+
+function renderPagination(page, total_pages) {
+    var html = '';
+    if (page > 1) {
+        html += '<a href="javascript:loadServers(' + (page - 1) + ')">上一页</a>';
+    }
+    html += '<span>第 ' + page + ' 页 / 共 ' + total_pages + ' 页</span>';
+    if (page < total_pages) {
+        html += '<a href="javascript:loadServers(' + (page + 1) + ')">下一页</a>';
+    }
+    $('#pagination-container').html(html);
+}
+
+layui.use(['layer', 'jquery', 'form'], function(){
+  var layer = layui.layer;
+  var $ = layui.$;
+  var form = layui.form;
+  
+  // Open Modal
+  $('#btnAddServer').click(function(){
+      layer.open({
+          type: 1,
+          title: '添加WS服务器',
+          area: ['500px', '300px'],
+          content: $('#addServerModal'),
+          success: function(layero, index){
+              // Clear form
+              $(layero).find('input').val('');
+              form.render();
+          }
+      });
+  });
+  
+  // Submit Form
+  form.on('submit(addServerForm)', function(data){
+      $.ajax({
+          url: '/admin/servers/add',
+          type: 'POST',
+          data: data.field,
+          success: function(res) {
+              if(res.success) {
+                  layer.msg('添加成功');
+                  layer.closeAll();
+                  loadServers(1);
+              } else {
+                  layer.msg('添加失败: ' + res.message);
+              }
+          }
+      });
+      return false; // Prevent default form submit
+  });
+  
+  window.testConnection = function(url) {
+      var loadIndex = layer.load(2);
+      var protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      var wsUrl = url;
+      
+      // Normalize URL logic (similar to main.js)
+      if (!wsUrl.includes('://')) {
+          if (wsUrl.endsWith('/ws')) {
+              wsUrl = protocol + '//' + wsUrl;
+          } else {
+              wsUrl = protocol + '//' + wsUrl + '/ws';
+          }
+      }
+      
+      try {
+          var ws = new WebSocket(wsUrl);
+          
+          ws.onopen = function() {
+              layer.close(loadIndex);
+              layer.msg('连接成功', {icon: 1});
+              ws.close();
+          };
+          
+          ws.onerror = function() {
+              layer.close(loadIndex);
+              layer.msg('连接失败', {icon: 2});
+          };
+          
+          // Timeout
+          setTimeout(function() {
+              if(ws.readyState === WebSocket.CONNECTING) {
+                  ws.close();
+                  layer.close(loadIndex);
+                  layer.msg('连接超时', {icon: 2});
+              }
+          }, 5000);
+          
+      } catch(e) {
+          layer.close(loadIndex);
+          layer.msg('URL格式错误: ' + e.message, {icon: 2});
+      }
+  };
+  
+  window.deleteServer = function(id) {
+      layer.confirm('确定要删除该服务器配置吗？', function(index){
+          $.ajax({
+              url: '/admin/servers/delete/' + id,
+              type: 'POST',
+              success: function(res) {
+                  if(res.success) {
+                      layer.msg('删除成功');
+                      loadServers(window.currentPage);
+                  } else {
+                      layer.msg('删除失败: ' + res.message);
+                  }
+              }
+          });
+          layer.close(index);
+      });
+  };
+});
+</script>
+{% endblock %}

@@ -1,0 +1,151 @@
+{% extends "admin/base.html" %}
+
+{% block content %}
+<div class="layui-card">
+    <div class="layui-card-header">
+        菜单管理
+        <button class="layui-btn layui-btn-sm layui-layout-right" style="margin-top: 5px;" onclick="addMenu()">
+            <i class="layui-icon">&#xe654;</i> 新增菜单
+        </button>
+    </div>
+    <div class="layui-card-body">
+        <table class="layui-table">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>名称</th>
+                    <th>图标</th>
+                    <th>URL/路由</th>
+                    <th>排序</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for menu in menus %}
+                <tr>
+                    <td>{{ menu.id }}</td>
+                    <td>{{ menu.name }}</td>
+                    <td><i class="layui-icon {{ menu.icon }}"></i> {{ menu.icon }}</td>
+                    <td>{{ menu.url }}</td>
+                    <td>{{ menu.sort_order }}</td>
+                    <td>
+                        <button class="layui-btn layui-btn-xs" data-menu="{{ menu|tojson|forceescape }}" onclick="editMenu(JSON.parse(this.getAttribute('data-menu')))">编辑</button>
+                        <button class="layui-btn layui-btn-danger layui-btn-xs" data-id="{{ menu.id }}" onclick="deleteMenu(this.getAttribute('data-id'))">删除</button>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Add/Edit Modal -->
+<div id="menuModal" style="display: none; padding: 20px;">
+    <form class="layui-form" lay-filter="menuForm">
+        <input type="hidden" name="id" id="menuId">
+        <div class="layui-form-item">
+            <label class="layui-form-label">菜单名称</label>
+            <div class="layui-input-block">
+                <input type="text" name="name" required lay-verify="required" placeholder="请输入菜单名称" autocomplete="off" class="layui-input">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">路由/URL</label>
+            <div class="layui-input-block">
+                <input type="text" name="url" required lay-verify="required" placeholder="如 admin.user_list" autocomplete="off" class="layui-input">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">图标Class</label>
+            <div class="layui-input-block">
+                <input type="text" name="icon" placeholder="如 layui-icon-home" autocomplete="off" class="layui-input">
+                <div class="layui-form-mid layui-word-aux"><a href="https://layui.dev/docs/2.8/icon/" target="_blank">Layui图标参考</a></div>
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">排序</label>
+            <div class="layui-input-block">
+                <input type="number" name="sort_order" value="0" class="layui-input">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <div class="layui-input-block">
+                <button class="layui-btn" lay-submit lay-filter="saveMenu">保存</button>
+            </div>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+layui.use(['layer', 'form', 'jquery'], function(){
+    var layer = layui.layer;
+    var form = layui.form;
+    var $ = layui.jquery;
+    
+    window.addMenu = function() {
+        $('#menuId').val('');
+        form.val('menuForm', {
+            'name': '',
+            'url': '',
+            'icon': '',
+            'sort_order': 0
+        });
+        
+        layer.open({
+            type: 1,
+            title: '新增菜单',
+            content: $('#menuModal'),
+            area: ['500px', '400px']
+        });
+    };
+    
+    window.editMenu = function(menu) {
+        $('#menuId').val(menu.id);
+        form.val('menuForm', {
+            'name': menu.name,
+            'url': menu.url,
+            'icon': menu.icon,
+            'sort_order': menu.sort_order
+        });
+        
+        layer.open({
+            type: 1,
+            title: '编辑菜单',
+            content: $('#menuModal'),
+            area: ['500px', '400px']
+        });
+    };
+    
+    window.deleteMenu = function(id) {
+        layer.confirm('确定要删除该菜单吗？', function(index){
+            $.post('/admin/menus/delete/' + id, function(res){
+                if(res.success){
+                    layer.msg('删除成功');
+                    location.reload();
+                } else {
+                    layer.msg('删除失败: ' + res.message);
+                }
+            });
+            layer.close(index);
+        });
+    };
+    
+    form.on('submit(saveMenu)', function(data){
+        var id = $('#menuId').val();
+        var url = id ? '/admin/menus/edit/' + id : '/admin/menus/add';
+        
+        $.post(url, data.field, function(res){
+            if(res.success){
+                layer.msg('保存成功');
+                location.reload();
+            } else {
+                layer.msg('保存失败: ' + res.message);
+            }
+        });
+        return false;
+    });
+});
+</script>
+{% endblock %}
